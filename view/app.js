@@ -59,9 +59,7 @@ function lookup(rows,key){
   return map;
 }
 async function yeouidoData(day) {
-  const response=await fetch(TRANSIT_CONFIG.yeouidoApiUrl.replace(/\/$/,"")+"/api/yeouido/admin/day?day="+encodeURIComponent(day));
-  if(!response.ok)throw Error("5호선 백엔드 조회 실패");
-  return response.json();
+  return Transit.yeouidoData(day);
 }
 function renderYeouido(payload,hours) {
   const slots=new Map(payload.slots.map(slot=>[slot.hour,slot]));
@@ -87,7 +85,7 @@ function renderYeouido(payload,hours) {
   if(payload.errors.length)details.append(node("p","일부 데이터 조회 실패"));
   const rows=hours.map(h=>{
     const slot=slots.get(h), pred=slot?.display_prediction, actual=slot?.actual;
-    return [hourLabel(h),fmt(pred?.[0]),fmt(actual?.[0]),fmt(slot?.error?.[0]),fmt(pred?.[1]),fmt(actual?.[1]),fmt(slot?.error?.[1]),slot?.display_source==="demo"?"예시 이력 기반 예측":slot?.display_source==="prediction"?"운영 예측":"미수집",slot?.line9_prediction_available?"연동":"0명 적용"];
+    return [hourLabel(h),fmt(pred?.[0]),fmt(actual?.[0]),fmt(slot?.error?.[0]),fmt(pred?.[1]),fmt(actual?.[1]),fmt(slot?.error?.[1]),slot?.display_source==="demo"?"예시 이력 기반 예측":slot?.display_source==="prediction"?"운영 예측":"미수집",slot?.line9_prediction_available?"연동":"미게시"];
   });
   details.append(table(["시간","승차 예측","승차 실측","승차 차이","하차 예측","하차 실측","하차 차이","출처","9호선"],rows));
   const valid=selected.filter(slot=>slot.error);
@@ -98,6 +96,7 @@ async function refreshYeouidoArrivals() {
   let panel=document.querySelector("#yeouido-live");
   if(!panel){panel=node("section","");panel.id="yeouido-live";panel.className="panel";charts.before(panel);}
   try{
+    if (!TRANSIT_CONFIG.yeouidoApiUrl) throw Error("실시간 도착정보 서버가 연결되지 않았습니다.");
     const response=await fetch(TRANSIT_CONFIG.yeouidoApiUrl.replace(/\/$/,"")+"/api/yeouido/arrivals");
     const data=await response.json();if(!response.ok)throw Error(data.detail||"열차 조회 실패");
     panel.replaceChildren(node("h2","5호선 실시간 도착 및 위치"));
@@ -136,7 +135,7 @@ async function render(){
     }
     if(page!=="parking"){
       details.append(node("h2","노선별 승하차 실측·예측"));
-      for(const line of lines.filter(line=>!(site===1&&line.id==="yeouido-5"))){
+      for(const line of lines){
         const series=[["실측 승차",a,"boarding","#176dab",false],["예측 승차",p,"boarding","#176dab",true],["실측 하차",a,"alighting","#a35e21",false],["예측 하차",p,"alighting","#a35e21",true]].map(([label,map,field,color,dashed])=>({
           label,color,dashed,values:hours.map(hour=>map.get(line.id+":"+hour*60)?.[field] ?? null)
         }));
@@ -150,7 +149,7 @@ async function render(){
         }
       }
       details.append(table(["역·호선","시간","방향","실측","게시 예측","실측−예측"],tableRows));
-      const preview=node("button","모델 API 미리보기");
+      const preview=node("button",TRANSIT_CONFIG.modelApiUrl ? "모델 API 미리보기" : "게시 예측 조회");
       preview.type="button";
       const hour=document.createElement("input");
       hour.type="number";hour.min="5";hour.max="23";hour.value="8";hour.setAttribute("aria-label","예측 시각");
