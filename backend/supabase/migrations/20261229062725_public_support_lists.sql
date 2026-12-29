@@ -1,19 +1,7 @@
--- 작업자 : 최현준
--- 작업일 : 2026-12-29
--- Public read-only projections. The owner intentionally reads across ticket
--- ownership boundaries. The original RLS policies and write grants stay intact.
+-- 문의·신고는 작성자와 관리자만 조회합니다.
+-- 기존 공개 목록 뷰가 적용된 환경에서는 이를 제거합니다.
+-- 원본 테이블의 owner/admin RLS 정책은 변경하지 않습니다.
 begin;
-
-create view public.public_inquiries with (security_barrier = true, security_invoker = false) as
-select id, category, subject, message, status, reply, created_at
-from public.inquiries;
-
-create view public.public_in_progress_bugs with (security_barrier = true, security_invoker = false) as
-select id, area, subject, description, status, reply, created_at
-from public.bug_reports
-where status = 'in_progress';
-
-revoke all on public.public_inquiries, public.public_in_progress_bugs from public, anon, authenticated;
-grant select on public.public_inquiries, public.public_in_progress_bugs to anon, authenticated;
-
+drop view if exists public.public_inquiries;
+drop view if exists public.public_in_progress_bugs;
 commit;
