@@ -71,25 +71,25 @@ function renderYeouido(payload,hours) {
   const totals=[0,1].map(i=>displayed.length?displayed.reduce((sum,slot)=>sum+slot.display_prediction[i],0):null);
   for(const [i,label] of ["승차","하차"].entries()){
     const card=node("article","");card.className="metric";
-    const name=node("div",label+(demo?" 모델 출력 합계":" 예측 합계"));name.className="metric-label";
+    const name=node("div",label+" 예측 합계");name.className="metric-label";
     const value=node("div",fmt(totals[i])+"명");value.className="metric-value";
-    card.append(name,value,node("p",demo?"가상 이력 입력 모델 테스트 포함":"게시 예측 합계"));metrics.append(card);
+    card.append(name,value,node("p",demo?"5호선 예시 이력 기반 예측 포함":"게시 예측 합계"));metrics.append(card);
   }
   const series=[];
   for(const [i,label] of ["승차","하차"].entries()){
     const color=i===0?"#176dab":"#a35e21";
     series.push({label:label+" 실측",color,values:hours.map(h=>slots.get(h)?.actual?.[i]??null)});
     series.push({label:label+" 예측",color,dashed:true,values:hours.map(h=>slots.get(h)?.prediction?.[i]??null)});
-    if(demo)series.push({label:label+" 모델 테스트",color:i===0?"#929ee9":"#d4aa75",dashed:true,values:hours.map(h=>slots.get(h)?.display_source==="demo"?slots.get(h).display_prediction?.[i]??null:null)});
+    if(demo)series.push({label:label+" 예측 (예시 이력)",color:i===0?"#929ee9":"#d4aa75",dashed:true,values:hours.map(h=>slots.get(h)?.display_source==="demo"?slots.get(h).display_prediction?.[i]??null:null)});
   }
-  charts.insertAdjacentHTML("beforeend",chart("여의도역 5·9호선 합산","실측·운영 예측 및 모델 테스트 비교",hours,series,Math.max(1,...series.flatMap(s=>s.values)), "명"));
+  charts.insertAdjacentHTML("beforeend",chart("여의도역 5·9호선 합산","실측 및 학습 모델 예측 비교",hours,series,Math.max(1,...series.flatMap(s=>s.values)), "명"));
   details.append(node("h2","여의도역 승하차 실측·예측 비교"));
   if(payload.errors.length)details.append(node("p","일부 데이터 조회 실패"));
   const rows=hours.map(h=>{
     const slot=slots.get(h), pred=slot?.display_prediction, actual=slot?.actual;
-    return [hourLabel(h),fmt(pred?.[0]),fmt(actual?.[0]),fmt(slot?.error?.[0]),fmt(pred?.[1]),fmt(actual?.[1]),fmt(slot?.error?.[1]),slot?.display_source==="demo"?"모델 테스트":slot?.display_source==="prediction"?"운영 예측":"미수집",slot?.line9_prediction_available?"연동":"0명 적용"];
+    return [hourLabel(h),fmt(pred?.[0]),fmt(actual?.[0]),fmt(slot?.error?.[0]),fmt(pred?.[1]),fmt(actual?.[1]),fmt(slot?.error?.[1]),slot?.display_source==="demo"?"예시 이력 기반 예측":slot?.display_source==="prediction"?"운영 예측":"미수집",slot?.line9_prediction_available?"연동":"0명 적용"];
   });
-  details.append(table(["시간","승차 모델값","승차 실측","승차 차이","하차 모델값","하차 실측","하차 차이","출처","9호선"],rows));
+  details.append(table(["시간","승차 예측","승차 실측","승차 차이","하차 예측","하차 실측","하차 차이","출처","9호선"],rows));
   const valid=selected.filter(slot=>slot.error);
   details.append(node("p",valid.length?"평균 절대 오차 · 승차 "+fmt(valid.reduce((s,r)=>s+Math.abs(r.error[0]),0)/valid.length)+"명 / 하차 "+fmt(valid.reduce((s,r)=>s+Math.abs(r.error[1]),0)/valid.length)+"명":"실측 및 운영 예측이 확보되면 오차를 계산합니다."));
 }
