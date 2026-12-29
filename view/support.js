@@ -1,3 +1,6 @@
+// 작업자 : 최현준
+// 작업일 : 2026-12-29
+
 const page = document.body.dataset.page;
 const tableName={inquiries:"inquiries",bugs:"bug_reports",notices:"notices"}[page];
 const records=document.querySelector("#records");
@@ -7,15 +10,13 @@ const form=document.querySelector("#notice-form");
 const states={received:"접수",in_progress:"처리 중",resolved:"처리 완료"};
 async function read() {
   const c=await AdminAccess;
-  const {data,error}=await c.from(tableName).select("*").order("created_at",{ascending:false});
-  if(error)throw error;
+  const data=await SupportAPI.request(tableName,{client:c});
   return data.map(row=>({...row,createdAt:row.created_at,replyEmail:row.reply_email,status:states[row.status]}));
 }
-async function write(operation) {
+async function write(method,body,id) {
   try {
     const c=await AdminAccess;
-    const {error}=await operation(c.from(tableName));
-    if(error)throw error;
+    await SupportAPI.request(tableName+(id?"/"+encodeURIComponent(id):""),{client:c,method,body});
     return true;
   } catch(error) {feedback.textContent=error.message;return false;}
 }
@@ -51,7 +52,7 @@ async function render() {
       const button = element("button","처리 내용 저장"); button.type="button";
       button.addEventListener("click", async () => {
         const status=Object.keys(states).find(key=>states[key]===state.value);
-        if(await write(query=>query.update({reply:reply.value.trim(),status,processed_at:new Date().toISOString()}).eq("id",item.id).select("id").single())){
+        if(await write("PATCH",{reply:reply.value.trim(),status},item.id)){
           feedback.textContent="처리 내용이 저장되었습니다.";
           render();
         }
@@ -66,7 +67,7 @@ form?.addEventListener("submit", async event => {
   const title=document.querySelector("#title").value.trim(), content=document.querySelector("#content").value.trim();
   if(!title || !content) { feedback.textContent="제목과 내용을 입력하세요."; return; }
   const item={category:document.querySelector("#category").value,title,content,published:true};
-  if(await write(query=>query.insert(item))) {form.reset();feedback.textContent="공지사항이 게시되었습니다.";render();}
+  if(await write("POST",item)) {form.reset();feedback.textContent="공지사항이 게시되었습니다.";render();}
 
 });
 filter?.addEventListener("change", render);
