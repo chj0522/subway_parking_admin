@@ -3,7 +3,7 @@ from datetime import timedelta
 import csv, json, hashlib, uuid
 
 root = Path(__file__).resolve().parents[2]
-bundle = root / 'models/2026-12-28_17시19분_기본_플러스_모델조합'
+bundle = root.parent / 'models/plus/2026-12-28_17시19분_기본_플러스_모델조합'
 folder = bundle / '플러스'
 station_ids = {'9호선_여의도역': 'yeouido-9', '신분당선_강남역': 'gangnam-sinbundang'}
 version = 'plus-20261228-two-stations-v1'

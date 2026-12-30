@@ -213,3 +213,12 @@ pyrightconfig.json
 
 # Generated public hosting bundle; source JSON forecasts remain tracked under view/data.
 /_site/
+/model_runtime/**/cache/
+/model_runtime/**/__pycache__/
+/model_runtime/**/.env
+/model_runtime/output/
+/supabase/.temp/
+/supabase/.env*
+/output/
+/models/**/cache/
+/models/**/.env

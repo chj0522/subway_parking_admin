@@ -6,7 +6,7 @@ import json
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-SOURCE = ROOT / 'models/2026-12-28_10시37분_3역_최신기간평가'
+SOURCE = ROOT.parent / 'models/plus/2026-12-28_10시37분_3역_최신기간평가'
 sys.path.insert(0, str(SOURCE))
 import backtest as base
 from helpers import fit
