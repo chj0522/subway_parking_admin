@@ -50,7 +50,7 @@ function chart(title,description,hours,series,max,unit) {
     const points = values.map((v,i)=>v === null ? null : `${x(i)},${y(v)}`);
     const runs = points.join("|").split(/(?:[|]{2,})/).map(run=>run.split("|").filter(Boolean));
     for(const available of runs) if (available.length) svg += `<polyline points="${available.join(" ")}" fill="none" stroke="${color}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="${dashed ? "6 5" : ""}"/>`;
-    values.forEach((v,i)=>{if(v !== null && hours.length<=25) svg+=`<circle cx="${x(i)}" cy="${y(v)}" r="3.5" stroke="${color}" stroke-width="2" fill="white"><title>${hourLabel(hours[i])} · ${fmt(v)}${unit}</title></circle>`;});
+    values.forEach((v,i)=>{if(v !== null && (hours.length<=25 || !dashed)) svg+=`<circle cx="${x(i)}" cy="${y(v)}" r="3.5" stroke="${color}" stroke-width="2" fill="white"><title>${hourLabel(hours[i])} · ${fmt(v)}${unit}</title></circle>`;});
   });
   return `<article class="panel"><h2>${title}</h2><p>${description}</p><div class="legend">${series.map(s=>`<span class="${s.dashed ? "forecast-legend" : ""}" style="--color:${s.color}">${s.label}</span>`).join("")}<span style="--color:#8295b1">점선 · 예측</span></div><svg class="chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="${title}">${svg}</svg></article>`;
 }
@@ -275,19 +275,25 @@ async function render(){
       // 옛 모델이 저장한 예측("parking-"로 시작하는 버전)은 제외합니다. (신현진, 2026-12-30)
       const predictions=pp.filter(row=>!row.model_version.startsWith("parking-"));
       const av=lookup(pa,key),pv=lookup(predictions,key);
+      const latest=pa.filter(row=>row.parking_id===lot).sort((a,b)=>Date.parse(b.collected_at)-Date.parse(a.collected_at))[0];
+      if(latest){
+        const observedTime=new Date(latest.collected_at).toLocaleTimeString("ko-KR",{timeZone:"Asia/Seoul",hour:"2-digit",minute:"2-digit"});
+        metrics.append(node("p",`실측 주차 ${fmt(latest.capacity-latest.available)}대 · 잔여 ${fmt(latest.available)}대 / 전체 ${fmt(latest.capacity)}대 · ${observedTime} 관측`));
+      }else metrics.append(node("p","선택 날짜에 수집된 주차 실측값이 없습니다."));
+      const remaining=row=>row?Math.max(0,Math.min(parkingLots[lot].official,row.available-(row.capacity-parkingLots[lot].official))):null;
       details.append(node("h2","주차 잔여 대수 실측·예측"));
       details.append(node("p",parkingSummary(predictions,lot,day)));
       const rows=[];
       for(let min=0;min<1440;min+=10){
         const x=av.get(lot+":"+min),y=pv.get(lot+":"+min);
-        rows.push([String(Math.floor(min/60)).padStart(2,"0")+":"+String(min%60).padStart(2,"0"),fmt(x?.available),fmt(y?.available),fmt(x&&y?x.available-y.available:null),y?parkingStatus(y):"—"]);
+        rows.push([String(Math.floor(min/60)).padStart(2,"0")+":"+String(min%60).padStart(2,"0"),fmt(x?.available),fmt(remaining(y)),fmt(x&&y?x.available-remaining(y):null),y?parkingStatus(y):"—"]);
       }
       details.append(table(["시간","실측 잔여","예측 잔여","실측−예측","예측 상태"],rows));
-      const parkingHours=Array.from({length:24},(_,i)=>i);
+      const parkingHours=Array.from({length:144},(_,i)=>`${String(Math.floor(i/6)).padStart(2,"0")}:${String(i%6*10).padStart(2,"0")}`);
       const series=[["실측",av,false],["예측",pv,true]].map(([label,map,dashed])=>({
-        label,dashed,color:"#177854",values:parkingHours.map(hour=>map.get(lot+":"+hour*60)?.available ?? null)
+        label,dashed,color:dashed?"#177854":"#176dab",values:parkingHours.map((_,i)=>{const row=map.get(lot+":"+i*10);return dashed?remaining(row):row?.available??null;})
       }));
-      charts.insertAdjacentHTML("beforeend",chart(site?"제3주차장":"제1주차장","정각 기준 잔여 대수",parkingHours,series,Math.max(1,...series.flatMap(s=>s.values)),"대"));
+      charts.insertAdjacentHTML("beforeend",chart(site?"제3주차장":"제1주차장","10분 단위 정식 주차면 잔여 대수",parkingHours,series,Math.max(1,...series.flatMap(s=>s.values)),"대"));
     }
   }catch(error){if(token===revision)details.textContent=error.message;}
 }
