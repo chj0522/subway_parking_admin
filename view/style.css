@@ -158,3 +158,18 @@ main > header, main > .filters, main > .panel { animation: enter-panel .38s ease
 .password-main .panel { display: grid; gap: 18px; }
 .password-main .support-form[hidden] { display: none; }
 .password-main a { color: #2655d9; }
+
+#station-live { margin-bottom: 18px; }
+#station-live .arrival-heading { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:14px; }
+#station-live .arrival-heading h4 { font-size:18px; margin:0; }
+#station-live .arrival-heading span { color:#58677e; font-size:12px; }
+#station-live .arrival-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+#station-live .arrival-line { border:1px solid #d8e0ed; border-radius:10px; padding:12px; }
+#station-live .arrival-line > .line { display:inline-block; padding:5px 9px; color:white; border-radius:6px; font-weight:700; }
+#station-live .arrival-row { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; padding:10px 0; border-bottom:1px solid #e2e8f0; }
+#station-live .arrival-row:last-child { border-bottom:0; }
+#station-live .arrival-row > span { flex-shrink:0; }
+#station-live .arrival-result { display:grid; gap:4px; text-align:right; min-width:0; }
+#station-live .arrival-result strong { color:#2655d9; font-size:16px; }
+#station-live .arrival-result small, #station-live .arrival-result time { color:#58677e; font-size:12px; overflow-wrap:anywhere; }
+@media(max-width:700px) { #station-live .arrival-grid { grid-template-columns:1fr; } }

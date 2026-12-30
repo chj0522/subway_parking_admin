@@ -66,7 +66,7 @@ def load_model(kind: str, direction: str):
     return joblib.load(MODEL_DIR / f"{kind}_{direction}.joblib")
 
 
-def build_features(target, direction, observations, kind, is_holiday, weather):
+def build_features(target, direction, observations, kind, is_holiday, weather, *, history_anchor=None):
     date = target.date()
     weekday = target.weekday()
     f = {}
@@ -75,7 +75,7 @@ def build_features(target, direction, observations, kind, is_holiday, weather):
             f[f"{name}_{choice}"] = float(value == choice)
     f.update({"평일": float(weekday < 5 and not is_holiday), "주말": float(weekday >= 5 and not is_holiday), "공휴일": float(is_holiday), "명절·연휴": 0.0, "승차": float(direction == "boarding"), "하차": float(direction == "alighting")})
     def past(d, field=direction, filtered=False):
-        key = target - timedelta(days=d)
+        key = (history_anchor or target) - timedelta(days=d)
         if filtered and key.date().isoformat() in EXCLUDED_HISTORY_DATES:
             return np.nan
         return observations.get(key, {}).get(field, np.nan)
@@ -102,8 +102,8 @@ def build_features(target, direction, observations, kind, is_holiday, weather):
     return pd.DataFrame([[f[c] for c in columns]], columns=columns, dtype=np.float32), bundle
 
 
-def estimate_without_history(target: datetime):
-    """Calendar-based estimate using the trained model's missing-value handling."""
+def estimate_with_reference(target: datetime, observations, history_anchor, weather=None):
+    """Forecast target calendar features with an explicitly dated historical reference window."""
     target = seoul_time(target, "target_time")
     if target.minute or target.second or target.microsecond or target.hour not in range(6, 24):
         return None
@@ -113,12 +113,17 @@ def estimate_without_history(target: datetime):
     kind = "weekday" if kind_kor == "평일" else "weekend"
     predictions = {}
     for direction in ("boarding", "alighting"):
-        x, bundle = build_features(target, direction, {}, kind, is_holiday, None)
+        x, bundle = build_features(target, direction, observations, kind, is_holiday, weather, history_anchor=history_anchor)
         matrix = bundle["imputer"].transform(x) if bundle["imputer"] is not None else x
         estimate = bundle["model"].predict(matrix)
         value = bundle["scaler"].inverse_transform(np.expm1(estimate).reshape(-1, 1))[0, 0]
         predictions[direction] = int(np.rint(max(0, float(value))))
     return predictions
+
+
+def estimate_without_history(target: datetime):
+    """Calendar-only estimate for comparison with historical-reference inference."""
+    return estimate_with_reference(target, {}, target)
 
 
 @model_router.get("/health")
