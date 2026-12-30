@@ -19,3 +19,6 @@
 - `support_schemas.py`: 요청 입력 검증
 
 상위 `models/facilities/`의 `main.py`를 실행하면 5호선 서버와 지원 기능 라우터가 같은 프로세스에서 동작합니다. 8002번 포트를 기본으로 사용합니다. 기존 Supabase 인증 토큰을 전달하여 RLS를 적용합니다. 공개 키 및 URL은 기존 서버 환경변수를 사용하며 관리자 계정은 Supabase Auth에 연결됩니다. 정적 배포 시 `view/connection.js`의 API 주소 및 서버 CORS 출처를 설정합니다.
+
+
+여의도역 5호선의 과거 참조 기반 예측은 `models/facilities/station_5line_subway`의 `python -m app.export_estimates --days 7 --publish` 명령으로 생성·게시한다. User와 Admin은 Supabase의 `yeouido_line5_estimates`를 공개 조회하며 운영 게시 예측이 존재하면 우선 사용한다.
