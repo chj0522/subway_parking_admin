@@ -1,0 +1,16 @@
+{
+  "project": "Subway_Parking_admin",
+  "web_url": "http://127.0.0.1:8002/",
+  "auth_script_unchanged": true,
+  "auth_gate_before_data_calls": true,
+  "weekday_admin_day_connected": true,
+  "weekend_admin_day_connected": true,
+  "combined_line2_sinbundang": true,
+  "totals_compared_to_actual_API_and_published_data": true,
+  "missing_actual_not_zero_filled": true,
+  "partial_totals_labeled": true,
+  "native_browser_visual_check": false,
+  "verification_method": "가상 DOM·실제 로컬 API·기존 게시자료 및 HTTP 응답 검증",
+  "javascript_syntax_files": 5,
+  "python_integration_tests_passed": 4
+}

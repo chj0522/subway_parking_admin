@@ -1,3 +1,8 @@
+// 작업일 - 2026년 12월 29일 화요일
+// 작업자 - 양태건
+// 적용 대상 - 관리자 강남역 2호선·신분당선 화면 연결
+// 설명 - 관리자 로그인 후 날짜별 모델 예측과 게시·실측 자료를 비교합니다.
+
 // 작업자 : 최현준
 // 작업일 : 2026-12-29
 
@@ -28,7 +33,7 @@ function table(headers,rows){
   }
   return el;
 }
-const hourLabel = h => String(h).padStart(2,"0")+":00";
+const hourLabel = h => typeof h === "number" ? String(h).padStart(2,"0")+":00" : String(h);
 function chart(title,description,hours,series,max,unit) {
   const width=720,height=290,left=62,right=18,top=20,bottom=40;
   const x=i=>left+i*(width-left-right)/Math.max(1,hours.length-1);
@@ -39,7 +44,7 @@ function chart(title,description,hours,series,max,unit) {
     svg += `<line x1="${left}" x2="${width-right}" y1="${y(v)}" y2="${y(v)}" stroke="#dce4ee"/><text x="${left-8}" y="${y(v)+4}" text-anchor="end" font-size="12" fill="#52647d">${fmt(v)}${unit}</text>`;
   }
   hours.forEach((hour,i)=>{
-    if(i%Math.ceil(hours.length/10)===0 || i===hours.length-1) svg += `<text x="${x(i)}" y="${height-12}" text-anchor="middle" font-size="11" fill="#52647d">${String(hour).padStart(2,"0")}시</text>`;
+    if(i%Math.ceil(hours.length/10)===0 || i===hours.length-1) svg += `<text x="${x(i)}" y="${height-12}" text-anchor="middle" font-size="11" fill="#52647d">${typeof hour === "number" ? String(hour).padStart(2,"0")+"시" : hour}</text>`;
   });
   series.forEach(({values,color,dashed=false})=>{
     const points = values.map((v,i)=>v === null ? null : `${x(i)},${y(v)}`);
@@ -61,6 +66,63 @@ function lookup(rows,key){
 async function yeouidoData(day) {
   return Transit.yeouidoData(day);
 }
+
+// 같은 날짜·시간대의 유효한 승하차 쌍만 비교에 사용합니다.
+function stationPair(map, id, minute) {
+  const row = map.get(id+":"+minute);
+  const values = row ? [row.boarding, row.alighting] : null;
+  return GangnamCombined.validPair(values) ? values : null;
+}
+
+// 원래 모델의 합산 시간대를 유지하며 노선별 인원과 전체 합산의 완성 여부를 구분합니다.
+function renderGangnam(payload, hours, actual, published) {
+  const slots = new Map(payload.slots.map(slot => [slot.time_slot === "06시이전" ? 5 : slot.hour, slot]));
+  const selected = hours.map(hour => {
+    const line2 = slots.get(hour)?.prediction;
+    const sinbundang = GangnamCombined.sinbundangAt(hour*60, minute => stationPair(published,"gangnam-sinbundang",minute));
+    const prediction = GangnamCombined.combine(line2, sinbundang);
+    const line2Actual = GangnamCombined.sinbundangAt(hour*60, minute => stationPair(actual,"gangnam-2",minute));
+    const sinActual = GangnamCombined.sinbundangAt(hour*60, minute => stationPair(actual,"gangnam-sinbundang",minute));
+    const observation = GangnamCombined.combine(line2Actual, sinActual);
+    return {hour, line2: prediction.line2, line2Actual, prediction,
+      actual: observation.complete ? observation.prediction : null};
+  });
+  const labels = hours.map(hour => hour === 5 ? "06시이전" : hour);
+  const partial = selected.some(row => !row.prediction.complete);
+  for (const [direction,label] of ["승차","하차"].entries()) {
+    const available = selected.filter(row => Number.isFinite(row.prediction.prediction[direction]));
+    const total = available.length ? available.reduce((sum,row) => sum+row.prediction.prediction[direction],0) : null;
+    const card = node("article", "");card.className="metric";
+    const title=node("div",label+" 예측 합계");title.className="metric-label";
+    const value=node("div",fmt(total)+"명");value.className="metric-value";
+    card.append(title,value,node("p",partial?"부분 합산 · 일부 시간대 또는 노선 미수집":"2호선·신분당선 전체 합산"));metrics.append(card);
+  }
+  const series=[];
+  const lineSeries=[];
+  for (const [direction,label] of ["승차","하차"].entries()) {
+    const color=direction===0?"#176dab":"#a35e21";
+    series.push({label:label+" 실측",color,values:selected.map(row=>row.actual?.[direction]??null)});
+    series.push({label:label+" 예측",color,dashed:true,values:selected.map(row=>row.prediction.prediction[direction])});
+    lineSeries.push({label:label+" 실측",color,values:selected.map(row=>row.line2Actual?.[direction]??null)});
+    lineSeries.push({label:label+" 예측",color,dashed:true,values:selected.map(row=>row.line2?.[direction]??null)});
+  }
+  charts.insertAdjacentHTML("beforeend",chart("강남역 2호선·신분당선 합산",partial?"일부 미수집 구간은 반영된 노선만 표시합니다. 아래 표에서 합산 상태를 확인하세요.":"동일 시간대의 두 노선 승하차 합산",labels,series,Math.max(1,...series.flatMap(s=>s.values)),"명"));
+  const modelSource=payload.source==="frozen_model_static_export"?" 고정 모델 사전 계산":" 모델 예측";
+  charts.insertAdjacentHTML("beforeend",chart("강남역 2호선",payload.day_type+modelSource+" · 실제값이 없으면 실측선과 오차는 표시하지 않습니다.",labels,lineSeries,Math.max(1,...lineSeries.flatMap(s=>s.values)),"명"));
+  details.append(node("h2","강남역 2호선·신분당선 합산 비교"));
+  const rows=selected.map(row=>{
+    const pred=row.prediction.prediction,observed=row.actual;
+    const error=row.prediction.complete&&observed?[observed[0]-pred[0],observed[1]-pred[1]]:null;
+    return [hourLabel(row.hour===5?"06시이전":row.hour),fmt(pred[0]),fmt(observed?.[0]),fmt(error?.[0]),fmt(pred[1]),fmt(observed?.[1]),fmt(error?.[1]),row.prediction.complete?"합산 완료":row.prediction.available.join("·")+"만 반영"];
+  });
+  const wrap=node("div", "");wrap.className="table-wrap";
+  wrap.append(table(["시간대","승차 예측","승차 실측","승차 차이","하차 예측","하차 실측","하차 차이","합산 상태"],rows));details.append(wrap);
+  details.append(node("p","06시이전은 합산 시간대입니다. 실측과 신분당선의 00~05시 자료가 모두 있어야 같은 범위로 합산·오차 비교합니다. 미수집을 0명으로 처리하지 않습니다."));
+  if(payload.generated_at)details.append(node("p","2호선 예측 파일 생성 시각: "+payload.generated_at+" · 실제 인원으로 온라인 재학습한 결과가 아닙니다."));
+  const valid=selected.filter(row=>row.prediction.complete&&row.actual);
+  details.append(node("p",valid.length?"완전한 비교 구간 MAE · 승차 "+fmt(valid.reduce((s,r)=>s+Math.abs(r.actual[0]-r.prediction.prediction[0]),0)/valid.length)+"명 / 하차 "+fmt(valid.reduce((s,r)=>s+Math.abs(r.actual[1]-r.prediction.prediction[1]),0)/valid.length)+"명":"두 노선의 실측과 예측이 모두 확보된 구간이 없어 합산 MAE는 계산하지 않습니다."));
+}
+
 function renderYeouido(payload,hours) {
   const slots=new Map(payload.slots.map(slot=>[slot.hour,slot]));
   const selected=hours.map(hour=>slots.get(hour)).filter(Boolean);
@@ -112,14 +174,21 @@ async function render(){
   metrics.replaceChildren();charts.replaceChildren();
   try{
     await AdminAccess;
-    const stationIds=site?["yeouido-5","yeouido-9"]:["gangnam-sinbundang"];
+    const stationIds=site?["yeouido-5","yeouido-9"]:["gangnam-2","gangnam-sinbundang"];
     const lines=Transit.lines.filter(line=>stationIds.includes(line.id));
     const lot=site?"parking-3":"parking-1";
+    const queryErrors=[];
+    const readTable=async(name,skip)=>{
+      if(skip)return [];
+      try{return await Transit.rows(name,day);}
+      catch(error){queryErrors.push(name+": "+error.message);return [];}
+    };
+    const gangnamRequest=page!=="parking"&&site===0 ? Gangnam2API.day(day).then(data=>({data}),error=>({error})) : null;
     const [actual,predicted,pa,pp]=await Promise.all([
-      page==="parking"?[]:Transit.rows("station_actual",day),
-      page==="parking"?[]:Transit.rows("station_latest_prediction",day),
-      page==="station"?[]:Transit.rows("parking_actual",day),
-      page==="station"?[]:Transit.rows("parking_prediction",day)
+      readTable("station_actual",page==="parking"),
+      readTable("station_latest_prediction",page==="parking"),
+      readTable("parking_actual",page==="station"),
+      readTable("parking_prediction",page==="station")
     ]);
     if(token!==revision)return;
     const firstHour=page==="dashboard"?Math.max(5,Number(document.querySelector("#range")?.value||0)):5;
@@ -129,6 +198,13 @@ async function render(){
     const p=lookup(predicted,r=>r.station_line_id+":"+Transit.minute(r.target_at));
     details.replaceChildren();
     let yeouidoSlots = new Map();
+    for(const error of queryErrors)details.append(node("p","자료 조회 실패 · "+error));
+    if(gangnamRequest){
+      const result=await gangnamRequest;
+      if(token!==revision)return;
+      if(result.error)details.append(node("p","2호선 API 조회 실패 · "+result.error.message));
+      else renderGangnam(result.data,hours,a,p);
+    }
     if(page!=="parking" && site===1){
       try{
         const payload=await yeouidoData(day);
@@ -139,7 +215,7 @@ async function render(){
     }
     if(page!=="parking"){
       details.append(node("h2","노선별 승하차 실측·예측"));
-      for(const line of lines){
+      for(const line of lines.filter(line=>line.id!=="gangnam-2")){
         const series=[["실측 승차",a,"boarding","#176dab",false],["예측 승차",p,"boarding","#176dab",true],["실측 하차",a,"alighting","#a35e21",false],["예측 하차",p,"alighting","#a35e21",true]].map(([label,map,field,color,dashed])=>({
           label,color,dashed,values:hours.map(hour=>map.get(line.id+":"+hour*60)?.[field] ?? null)
         }));

@@ -210,3 +210,6 @@ pyrightconfig.json
 
 # Generated local forecast publication files
 /staion_subway_parking/station_5line_subway/output/
+
+# Generated public hosting bundle; source JSON forecasts remain tracked under view/data.
+/_site/

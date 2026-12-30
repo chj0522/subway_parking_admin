@@ -1,0 +1,36 @@
+{
+  "project": "Subway_Parking_admin",
+  "layout": [
+    "평일",
+    "주말공휴일"
+  ],
+  "tests_passed": 17,
+  "reference_values_matched": 3762,
+  "models": {
+    "평일": {
+      "sha256": "f9462d7bab3a2ccc8ac5298c39b61a0cd1d69e8cb1dc837938834e80b54e02cd",
+      "source_model_unchanged": true
+    },
+    "주말공휴일": {
+      "sha256": "9487209d0f3e92c27d3bf70fa3d7baee5a7cec8830257ceb9b648e9938e1e8d9",
+      "source_model_unchanged": true
+    }
+  },
+  "markdown_links_valid": true,
+  "actual_env_copied": false,
+  "user_repository_import_required": false,
+  "admin_main_registered": true,
+  "admin_default_port": 8002,
+  "standalone_ports": {
+    "평일": 8013,
+    "주말공휴일": 8014
+  },
+  "admin_frontend_modified": true,
+  "admin_auth_unauthenticated_checks": {
+    "/api/inquiries": 401,
+    "/api/bug_reports": 401,
+    "/api/notices": 401
+  },
+  "module_paths_within_admin_repository": true,
+  "frontend_verification": "frontend_verification.json"
+}
