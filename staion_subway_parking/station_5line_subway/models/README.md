@@ -62,3 +62,23 @@
 - 원본 및 재학습 절차: 프로젝트의 `Note/06. 여의도역 5호선 최종.ipynb`. 이 서버 폴더만으로 모델을 재학습할 수는 없습니다.
 
 운영 게시 코드는 목표 시간대 시작 전 최대 1시간의 실제 발행 시각을 허용합니다. 이 조기 발행 설정의 정확도는 기존 시작 시점 테스트 점수로 보증되지 않습니다.
+
+
+## 정적 추정값의 과거 참조 입력
+
+`ridership_reference.csv`는 기존 로컬 자료 `5호선_여의도역_최종.csv`에서 추출한 2026-11-20~2026-12-17 여의도역 5호선(역번호 2527)의 06~23시 집계 이력 504행이다. 집계 시점 이후에 신규 승하차 자료를 수집하지 않는다.
+
+`python -m app.export_estimates --days 7`는 대상 날짜의 달력 특성을 유지하고, 저장된 이력으로부터 동일 요일의 가장 최근 참조 시점과 그 직전 7일의 동일 시간대 특성을 계산한다. 실제 참조 시각은 예측 JSON 및 Supabase 공개 읽기 테이블의 `reference_anchor`로 별도 기록한다. 최신 실측값으로 간주하거나 운영 예측 게시에 사용하지 않는다. 주말·공휴일 승차의 직전 시간 기상값은 Supabase Edge Function `yeouido-weather`의 Open-Meteo 시간별 예보에서 사용한다. 예보 수신 시각과 사용한 값을 JSON에 기록하며, 운영 예측의 관측 기상과 구분한다.
+
+이 방식은 퇴근·출근 수요의 과거 시간대 패턴을 유지하면서 신규 실측 자료 없이 추론하기 위한 방식이다. 기존 학습 모델의 가중치는 유지되며, 참조 자료를 사용한 새로운 날짜의 예측 정확도는 실측이 확보되지 않아 검증되지 않았다.
+
+
+## Admin 예측 생성 및 게시
+
+이 모델은 Admin 저장소에만 보관한다. 다음 명령은 기존 참조 이력과 Supabase 기상 예보를 이용해 추정값을 생성하고, Admin의 데이터베이스 권한으로 공개 읽기 테이블에 게시한다.
+
+```bash
+python -m app.export_estimates --days 7 --publish
+```
+
+`output/latest.json`과 `output/publish_line5_estimates.sql`은 로컬 생성 결과다. User와 Admin의 브라우저는 `public.station_latest_prediction`을 우선 조회하고, 미게시 시간대에는 `public.yeouido_line5_estimates`를 읽는다. 공개 인증 키의 역할에는 SELECT만 허용한다.
