@@ -107,7 +107,8 @@ function renderGangnam(payload, hours, actual, published) {
     lineSeries.push({label:label+" 예측",color,dashed:true,values:selected.map(row=>row.line2?.[direction]??null)});
   }
   charts.insertAdjacentHTML("beforeend",chart("강남역 2호선·신분당선 합산",partial?"일부 미수집 구간은 반영된 노선만 표시합니다. 아래 표에서 합산 상태를 확인하세요.":"동일 시간대의 두 노선 승하차 합산",labels,series,Math.max(1,...series.flatMap(s=>s.values)),"명"));
-  charts.insertAdjacentHTML("beforeend",chart("강남역 2호선",payload.day_type+" 모델 예측 · 실제값이 없으면 실측선과 오차는 표시하지 않습니다.",labels,lineSeries,Math.max(1,...lineSeries.flatMap(s=>s.values)),"명"));
+  const modelSource=payload.source==="frozen_model_static_export"?" 고정 모델 사전 계산":" 모델 예측";
+  charts.insertAdjacentHTML("beforeend",chart("강남역 2호선",payload.day_type+modelSource+" · 실제값이 없으면 실측선과 오차는 표시하지 않습니다.",labels,lineSeries,Math.max(1,...lineSeries.flatMap(s=>s.values)),"명"));
   details.append(node("h2","강남역 2호선·신분당선 합산 비교"));
   const rows=selected.map(row=>{
     const pred=row.prediction.prediction,observed=row.actual;
@@ -117,6 +118,7 @@ function renderGangnam(payload, hours, actual, published) {
   const wrap=node("div", "");wrap.className="table-wrap";
   wrap.append(table(["시간대","승차 예측","승차 실측","승차 차이","하차 예측","하차 실측","하차 차이","합산 상태"],rows));details.append(wrap);
   details.append(node("p","06시이전은 합산 시간대입니다. 실측과 신분당선의 00~05시 자료가 모두 있어야 같은 범위로 합산·오차 비교합니다. 미수집을 0명으로 처리하지 않습니다."));
+  if(payload.generated_at)details.append(node("p","2호선 예측 파일 생성 시각: "+payload.generated_at+" · 실제 인원으로 온라인 재학습한 결과가 아닙니다."));
   const valid=selected.filter(row=>row.prediction.complete&&row.actual);
   details.append(node("p",valid.length?"완전한 비교 구간 MAE · 승차 "+fmt(valid.reduce((s,r)=>s+Math.abs(r.actual[0]-r.prediction.prediction[0]),0)/valid.length)+"명 / 하차 "+fmt(valid.reduce((s,r)=>s+Math.abs(r.actual[1]-r.prediction.prediction[1]),0)/valid.length)+"명":"두 노선의 실측과 예측이 모두 확보된 구간이 없어 합산 MAE는 계산하지 않습니다."));
 }
