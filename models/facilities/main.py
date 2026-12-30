@@ -34,6 +34,8 @@ from station_2line_subway.주말공휴일.app.frontend import router as gangnam_
 from backend.inquiries.router import router as inquiries_router
 from backend.bug_reports.router import router as bug_reports_router
 from backend.notices.router import router as notices_router
+# 한강공원 주차장 예측 관리자 조회 (신현진, 2026-12-30)
+from backend.parking.router import router as parking_router
 
 app = FastAPI(title="Admin 교통 예측 API", version="1.0.0")
 app.add_middleware(
@@ -54,6 +56,8 @@ app.include_router(gangnam_2_weekend_frontend, tags=["강남역 2호선 주말·
 app.include_router(inquiries_router)
 app.include_router(bug_reports_router)
 app.include_router(notices_router)
+# 한강공원 1·3주차장 예측 조회 주소를 등록합니다. (신현진, 2026-12-30)
+app.include_router(parking_router)
 
 
 # 화면 파일만 제공하며 데이터 조회 전의 관리자 로그인 검사는 그대로 유지합니다.
