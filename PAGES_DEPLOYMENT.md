@@ -35,7 +35,7 @@ GitHub Pages는 Python·joblib 서버를 실행하지 않습니다. 이 구성�
 
 ```bash
 git lfs pull
-cd staion_subway_parking
+cd models/facilities
 python -m pip install -r requirements_integrated.txt
 python -m station_2line_subway.export_static
 ```
