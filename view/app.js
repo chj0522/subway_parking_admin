@@ -63,6 +63,23 @@ function lookup(rows,key){
   }
   return map;
 }
+// 작업자 : 신현진 / 작업일 : 2026-12-30
+// official: 정식 주차면, maybeFull: "만차 가능성" 폭. 예측 모델(parking_model.py)·backend와 같은 기준입니다.
+const parkingLots={"parking-1":{official:462,maybeFull:15},"parking-3":{official:785,maybeFull:35}};
+// 최대 빈자리에서 정식 주차면을 뺀 값 이하이면 정식 면이 다 찬 것으로 봅니다.
+function parkingStatus(row){
+  const lot=parkingLots[row.parking_id],full=row.capacity-lot.official;
+  return row.available<=full?"만차":row.available<=full+lot.maybeFull?"만차 가능성":"여유";
+}
+// 가장 최근에 만든 예측의 시각과 버전을 알려주고, 오늘 자료가 30분 넘게 갱신되지 않았으면 표시합니다.
+function parkingSummary(predictions,lot,day){
+  const rows=predictions.filter(row=>row.parking_id===lot);
+  if(!rows.length)return "예측 준비 중";
+  const last=rows.reduce((a,b)=>Date.parse(a.generated_at)<Date.parse(b.generated_at)?b:a);
+  const made=new Date(last.generated_at).toLocaleString("ko-KR",{timeZone:"Asia/Seoul",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+  const stale=day===Transit.date()&&Date.now()-Date.parse(last.generated_at)>30*60000;
+  return "마지막 예측 "+made+" · 모델 버전 "+last.model_version+(stale?" · 30분 넘게 새 예측이 없습니다":"")+" · 예측값은 자리를 보장하지 않습니다.";
+}
 async function yeouidoData(day) {
   return Transit.yeouidoData(day);
 }
@@ -255,14 +272,17 @@ async function render(){
     }
     if(page!=="station"){
       const key=r=>r.parking_id+":"+Transit.minute(r.target_at);
-      const av=lookup(pa,key),pv=lookup(pp,key);
+      // 옛 모델이 저장한 예측("parking-"로 시작하는 버전)은 제외합니다. (신현진, 2026-12-30)
+      const predictions=pp.filter(row=>!row.model_version.startsWith("parking-"));
+      const av=lookup(pa,key),pv=lookup(predictions,key);
       details.append(node("h2","주차 잔여 대수 실측·예측"));
+      details.append(node("p",parkingSummary(predictions,lot,day)));
       const rows=[];
       for(let min=0;min<1440;min+=10){
         const x=av.get(lot+":"+min),y=pv.get(lot+":"+min);
-        rows.push([String(Math.floor(min/60)).padStart(2,"0")+":"+String(min%60).padStart(2,"0"),fmt(x?.available),fmt(y?.available),fmt(x&&y?x.available-y.available:null)]);
+        rows.push([String(Math.floor(min/60)).padStart(2,"0")+":"+String(min%60).padStart(2,"0"),fmt(x?.available),fmt(y?.available),fmt(x&&y?x.available-y.available:null),y?parkingStatus(y):"—"]);
       }
-      details.append(table(["시간","실측 잔여","예측 잔여","실측−예측"],rows));
+      details.append(table(["시간","실측 잔여","예측 잔여","실측−예측","예측 상태"],rows));
       const parkingHours=Array.from({length:24},(_,i)=>i);
       const series=[["실측",av,false],["예측",pv,true]].map(([label,map,dashed])=>({
         label,dashed,color:"#177854",values:parkingHours.map(hour=>map.get(lot+":"+hour*60)?.available ?? null)
