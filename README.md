@@ -1,5 +1,7 @@
 # Station & Parking 관리자 화면
 
+**[관리자 웹사이트 바로가기](https://chj0522.github.io/subway_parking_admin/)**
+
 ## 로컬 실행
 
 이 저장소 폴더에서 아래 명령을 실행한 뒤 `http://localhost:8081/`을 엽니다.
