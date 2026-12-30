@@ -11,6 +11,12 @@ permissions:
   contents: read
 
 jobs:
+  collect-parking-actual:
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '7,17,27,37,47,57 * * * *'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Collect live parking observations
+        run: curl --fail --silent --show-error --retry 2 --max-time 30 https://hbvzouvjissprfzsiqtw.supabase.co/functions/v1/parked-cars
   publish:
     runs-on: ubuntu-latest
     timeout-minutes: 40

@@ -1,3 +1,5 @@
+// 작업자 : 최현준
+// 작업일 : 2026-12-30
 import {serve,upstream} from "../_shared/http.ts";
 import {parkingCA} from "./ca.ts";
 const client=Deno.createHttpClient({caCerts:[parkingCA]});
@@ -15,5 +17,22 @@ serve(async()=>{
     if(capacity>0&&available<=capacity)result[lot[1]]={capacity,occupied:capacity-available};
   }
   if(!Object.keys(result).length)throw Error("Parking data unavailable");
+  const collectedAt=new Date();
+  const targetAt=new Date(Math.floor(collectedAt.getTime()/600000)*600000);
+  const rows=Object.entries(result).filter(([id])=>id==="1"||id==="3").map(([id,lot])=>({
+    parking_id:`parking-${id}`,target_at:targetAt.toISOString(),capacity:lot.capacity,
+    available:lot.capacity-lot.occupied,collected_at:collectedAt.toISOString()
+  }));
+  const key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const url=Deno.env.get("SUPABASE_URL");
+  if(rows.length&&key&&url){
+    try{
+      const saved=await fetch(`${url}/rest/v1/parking_actual?on_conflict=parking_id,target_at`,{
+        method:"POST",headers:{apikey:key,Authorization:`Bearer ${key}`,"Content-Type":"application/json",Prefer:"resolution=merge-duplicates,return=minimal"},
+        body:JSON.stringify(rows),signal:AbortSignal.timeout(6000)
+      });
+      if(!saved.ok)console.error("Parking observation save failed",saved.status);
+    }catch(error){console.error("Parking observation save failed",String(error));}
+  }
   return result;
 },60000);
